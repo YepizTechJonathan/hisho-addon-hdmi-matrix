@@ -63,11 +63,21 @@ def journal_changes(name: str, st: dict[str, Any]) -> list[str]:
 
 
 def _output_problem(o: dict[str, Any], st: dict[str, Any]) -> str | None:
-    """A screen's problem worth an alert. A source PC that is off (no signal) is not one: it is off on purpose
-    most of the time (the owner's call, 2026-10-31); the card still shows which inputs are live."""
+    """Why a screen is dark, or None when it is lit."""
     if not o["sink"]:
         return "no monitor detected (monitor off, or a bad cable / fiber run)"
     return None
+
+
+def _alert_problem(o: dict[str, Any], st: dict[str, Any]) -> str | None:
+    """A watched screen's problem worth an alert: no monitor takes the picture its source PC sends. A source PC
+    that is off (no signal) is not one: it is off on purpose most of the time (the owner's call, 2026-10-31), and
+    a monitor with nothing to show is then switched off or asleep too (BotMonitor did so nightly and came back by
+    itself every morning). The card still shows every dark screen and which inputs are live."""
+    src = st["inputs"][o["source"] - 1] if o["source"] else None
+    if src is not None and not src["signal"]:
+        return None
+    return _output_problem(o, st)
 
 
 def _lit(o: dict[str, Any], st: dict[str, Any]) -> bool:
@@ -92,7 +102,7 @@ def summary(entries: dict[str, dict[str, Any]], ctx: Any) -> dict[str, Any]:
                      f" · {sum(i['signal'] for i in st['inputs'])} inputs live")
         fallback = mx.edid_warnings(st)
         for o in _watched(entry, st):
-            why = _output_problem(o, st)
+            why = _alert_problem(o, st)
             if why:
                 copiers = [w["input"]["name"] for w in fallback if w["output"]["n"] == o["n"]]
                 problems.append({"entry": name, "severity": "warn", "title": f"{o['name']}: {why}",

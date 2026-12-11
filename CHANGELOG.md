@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4
+
+- A watched screen with no monitor detected raises an alert only while its source PC sends a picture. With the PC off as well, the station is simply switched off (BotMonitor dropped out nightly and came back by itself every morning, an alert each time); the page still shows the screen as dark.
+
 ## 0.2.3
 
 - A code comment no longer names a person (the product image refuses personal names).

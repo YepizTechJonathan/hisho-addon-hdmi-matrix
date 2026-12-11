@@ -71,6 +71,10 @@ def test_status_reads_the_real_replies(mod):
 def test_watched_dark_screen_is_a_problem_that_names_the_edid_fallback(mod, fake, ctx_for, addon, tmp_path,
                                                                          monkeypatch):
     monkeypatch.setenv("HISHO_STATE_DIR", str(tmp_path))
+    # in the fixture TopMonitor shows MainPC1, which is off: nothing to show, so no alert
+    assert mod.summary(ENTRY, ctx_for(addon))["state"] == "ok"
+    for r in ("get video status", "get output status"):
+        fake.replies[r]["allsource"][6] = 2   # TopMonitor <- MainPC2, which sends a picture
     s = mod.summary(ENTRY, ctx_for(addon))
     assert s["state"] == "warn"
     assert [p["title"].split(":")[0] for p in s["problems"]] == ["TopMonitor"]
@@ -164,8 +168,8 @@ def test_two_matrices_and_a_driver_not_written_yet(mod, fake, ctx_for, addon, tm
     monkeypatch.setattr(mod, "client", lambda entry, ctx: mod.mx.connect(entry, post=fake))
     both = {**ENTRY, **SECOND}
     s = mod.summary(both, ctx_for(addon))
-    assert [p["entry"] for p in s["problems"]] == ["office", "rack"]
-    assert "no driver 'telnet-to-be-written'" in s["problems"][1]["detail"]
+    assert [p["entry"] for p in s["problems"]] == ["rack"]   # office's dark screen has its PC off: no alert
+    assert "no driver 'telnet-to-be-written'" in s["problems"][0]["detail"]
     secs = mod.details(both, ctx_for(addon))
     assert [x["state"] for x in secs] == ["ok", "down"] and "instr-json" in secs[0]["facts"][0]
     ctx = ctx_for(addon)
@@ -291,3 +295,10 @@ def test_a_source_pc_that_is_off_is_not_an_alert(mod):
     assert mod._output_problem({"sink": True, "source": 1}, st) is None
     assert not mod._lit({"sink": True, "source": 1}, st)
     assert mod._output_problem({"sink": False, "source": 1}, st).startswith("no monitor detected")
+
+
+def test_a_watched_monitor_off_alerts_only_while_its_pc_sends_a_picture(mod):
+    st = {"inputs": [{"name": "StreamingPC2", "signal": False}, {"name": "MainPC2", "signal": True}], "outputs": []}
+    assert mod._alert_problem({"sink": False, "source": 1}, st) is None      # PC off too: station switched off
+    assert mod._alert_problem({"sink": False, "source": 2}, st).startswith("no monitor detected")
+    assert mod._alert_problem({"sink": True, "source": 2}, st) is None
