@@ -92,6 +92,15 @@ def summary(entries: dict[str, dict[str, Any]], ctx: Any) -> dict[str, Any]:
     for name, entry in entries.items():
         try:
             st = client(entry, ctx).status()
+        except mx.MatrixStuck as exc:
+            # Fixed only at the matrix's power (Hisho never reboots it and never touches power), so it is the owner's.
+            problems.append({"entry": name, "severity": "warn", "title": f"{name} is stuck: power it off and on",
+                             "detail": f"{entry['address']}: {exc}. Hisho can't read or switch it until it restarts. "
+                                       f"Unplug {name}'s power for 10 seconds and plug it back in; the alert goes "
+                                       "by itself at the next check. If this matrix isn't used, remove it on the "
+                                       "HDMI matrix page instead.",
+                             "for": "you"})
+            continue
         except Exception as exc:  # noqa: BLE001
             problems.append({"entry": name, "severity": "warn", "title": f"Can't reach {name}",
                              "detail": f"{entry['address']}: {exc}"})

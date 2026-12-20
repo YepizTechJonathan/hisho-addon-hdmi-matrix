@@ -302,3 +302,16 @@ def test_a_watched_monitor_off_alerts_only_while_its_pc_sends_a_picture(mod):
     assert mod._alert_problem({"sink": False, "source": 1}, st) is None      # PC off too: station switched off
     assert mod._alert_problem({"sink": False, "source": 2}, st).startswith("no monitor detected")
     assert mod._alert_problem({"sink": True, "source": 2}, st) is None
+
+
+def test_a_hung_matrix_is_told_from_a_busy_one_and_is_the_owners(mod, ctx_for, addon, monkeypatch):
+    """MatrixAttic, 2026-12-19: every request, even one never sent before, got the same old 'get output status'
+    reply. That is no other client polling it: its web control is hung and only its power brings it back."""
+    monkeypatch.setattr(mod.mx.time, "sleep", lambda s: None)
+    stale = {**REPLIES["get output status"]}
+    monkeypatch.setattr(mod, "client", lambda entry, ctx: mod.mx.connect(entry, post=lambda u, b, t: stale))
+    with pytest.raises(mod.mx.MatrixStuck, match="stuck"):
+        mod.mx.InstrJson("192.0.2.9", post=lambda u, b, t: stale).read("get system status")
+    p = mod.summary(ENTRY, ctx_for(addon))["problems"]
+    assert len(p) == 1 and p[0]["for"] == "you" and "power it off and on" in p[0]["title"]
+    assert "another client" not in p[0]["detail"]

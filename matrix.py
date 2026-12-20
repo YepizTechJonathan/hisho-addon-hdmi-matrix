@@ -58,6 +58,12 @@ class MatrixError(RuntimeError):
     pass
 
 
+class MatrixStuck(MatrixError):
+    """The matrix answers every request, whatever was asked, with one same old reply: its web control is hung
+    (seen on MatrixAttic, firmware V1.73.01, 2026-12-19). Only power-cycling it brings it back; a reboot is never
+    sent from here."""
+
+
 def copies_from_output(option: int) -> int | None:
     """The HDMI output (1-8) an EDID option copies from, or None."""
     return option - 22 if 23 <= option <= 30 else None
@@ -107,16 +113,26 @@ class InstrJson:
         """One reply per request, but the matrix keeps a single reply slot: when another client (its own
         web UI polls every 4 s) asks at the same moment, a reply can be someone else's. A read is asked
         again (tries); a write is sent once and its reply may be crossed (``{}``), so every write checks
-        by reading the matrix back."""
+        by reading the matrix back. When every try got the same wrong reply, one other read tells a busy
+        matrix from a hung one: a hung matrix answers that too with the same old reply (MatrixStuck)."""
+        seen = set()
         for n in range(tries):
             reply = self._post(self.url, {**body, "language": 0}, self.timeout)
             if reply.get("comhead") in (None, body["comhead"]):
                 return reply
+            seen.add(reply.get("comhead"))
             if n + 1 < tries:
                 time.sleep(0.3 * (n + 1))
         if tries == 1:
             return {}
-        raise MatrixError(f"{body['comhead']}: the matrix kept answering {reply.get('comhead')!r} "
+        stale = reply.get("comhead")
+        other = next((c for c in READS if c not in (body["comhead"], stale)), None)
+        if len(seen) == 1 and other:
+            probe = self._post(self.url, {"comhead": other, "language": 0}, self.timeout)
+            if probe.get("comhead") == stale:
+                raise MatrixStuck(f"its web control is stuck: it answers every request with the same old "
+                                  f"{stale!r} reply, whatever is asked")
+        raise MatrixError(f"{body['comhead']}: the matrix kept answering {stale!r} "
                           "(another client polling it?)")
 
     def read(self, comhead: str) -> dict[str, Any]:

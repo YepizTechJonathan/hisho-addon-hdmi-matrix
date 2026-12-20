@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5
+
+- A hung matrix (it answers every request with the same old reply, whatever is asked) is told from one
+  another client is polling: its alert says to power it off and on and is the owner's, since Hisho never
+  reboots a matrix or touches power.
+
 ## 0.2.4
 
 - A watched screen with no monitor detected raises an alert only while its source PC sends a picture. With the PC off as well, the station is simply switched off (BotMonitor dropped out nightly and came back by itself every morning, an alert each time); the page still shows the screen as dark.
