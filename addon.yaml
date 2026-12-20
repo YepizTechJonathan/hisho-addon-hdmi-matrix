@@ -12,7 +12,7 @@ name: hdmi-matrix
 kind: integration
 title: HDMI matrix
 description: Routing, monitors and signals of your HDMI matrices, with input switching and EDID control.
-version: 0.2.5
+version: 0.2.6
 you_need:
   - "An HDMI matrix switch on your network that speaks a supported protocol (`instr-json` today)"
 provider: provider.py
@@ -20,6 +20,7 @@ entry_form:
   address: "Matrix address"
   driver: "Protocol (instr-json for the 18Gbps 8x8 web UI)"
   watch: "Outputs that should always show a picture (e.g. TopMonitor,BotMonitor)"
+  dark_hours: "Hours a watched screen stays dark before it alerts (24)"
   user: "Web UI user (only if switching needs a login)"
   password: "Web UI password"
   note: "Note"
@@ -28,6 +29,7 @@ entry_schema:
   address: str             # the matrix's IP address or host name
   driver: "list(instr-json)?"  # its protocol (matrix.py DRIVERS); instr-json when left out
   watch: "str?"            # outputs (names or numbers, comma-separated) that raise a problem when dark
+  dark_hours: "str?"       # hours a watched screen stays dark (while its PC sends a picture) before it alerts; 24
   user: "str?"             # web UI user (Admin or User); reads never log in
   password: "password?"    # type it on the page (kept in Core's local secrets file) or give a secret's name
   note: "str?"
@@ -55,7 +57,10 @@ help:
     say: "Leave instr-json for the 18Gbps 8x8 HDMI matrix with a web page (Use this fills it in when its page shows that model). Other models need their own driver first: Test says when the matrix doesn't answer the instr-json way."
   watch:
     label: Screens to watch
-    say: "Optional. Output names or numbers separated by commas, like TopMonitor,BotMonitor. Hisho tells you when one goes dark."
+    say: "Optional. Output names or numbers separated by commas, like TopMonitor,BotMonitor. Hisho tells you when one stays dark (see Hours dark)."
+  dark_hours:
+    label: Hours dark
+    say: "Optional. How long a watched screen stays dark, while its PC sends a picture, before Hisho tells you: 24 when left empty, so a monitor switched off for the evening raises nothing and a bad cable still does by the next day. 0 tells you at once."
   user:
     label: Web page user
     say: "Only if the matrix refuses changes without a login: the user you sign in to its web page with (Admin or User). Reading never logs in."

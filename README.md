@@ -11,7 +11,9 @@ whether it has a signal and which EDID it gives its PC. It points out inputs tha
 from an output with no monitor detected: the matrix then hands the PC its own 1080p fallback EDID
 ("HDMI MATRIX"), and the PC drops to 1080p or loses the screen.
 
-Outputs you list under `watch` raise a problem on Needs you when they go dark. Changes seen on the
+Outputs you list under `watch` raise a problem on Needs you when they stay dark, while their PC sends a
+picture, for `dark_hours` (24 by default; 0 for at once): a monitor switched off for the evening raises
+nothing, a bad cable or fiber run still does by the next day. The page shows a dark screen at once. Changes seen on the
 matrix (routing, monitors coming and going, input signal, EDID, names) are journaled as
 `hdmi-matrix-change`; buttons pressed on the page are journaled by Core.
 
@@ -45,6 +47,7 @@ The page's buttons can also be pressed with Hisho's own command, e.g.
   - `address` (str, required)
   - `driver` (list(instr-json), optional)
   - `watch` (str, optional)
+  - `dark_hours` (str, optional)
   - `user` (str, optional)
   - `password` (password, kept as a local secret, optional)
   - `note` (str, optional)

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.6
+
+- A watched screen with no monitor detected alerts only after it has stayed dark for `dark_hours` (24 by
+  default, 0 for at once) while its PC sends a picture. BotMonitor was switched off for up to ~13 h at a time, ten
+  times in December, with its PC still on: an alert each time that went by itself. A bad cable or fiber run stays
+  dark and still alerts by the next day; the page shows a dark screen at once.
+
 ## 0.2.5
 
 - A hung matrix (it answers every request with the same old reply, whatever is asked) is told from one

@@ -71,11 +71,12 @@ def test_status_reads_the_real_replies(mod):
 def test_watched_dark_screen_is_a_problem_that_names_the_edid_fallback(mod, fake, ctx_for, addon, tmp_path,
                                                                          monkeypatch):
     monkeypatch.setenv("HISHO_STATE_DIR", str(tmp_path))
+    now = {"office": {**ENTRY["office"], "dark_hours": "0"}}
     # in the fixture TopMonitor shows MainPC1, which is off: nothing to show, so no alert
-    assert mod.summary(ENTRY, ctx_for(addon))["state"] == "ok"
+    assert mod.summary(now, ctx_for(addon))["state"] == "ok"
     for r in ("get video status", "get output status"):
         fake.replies[r]["allsource"][6] = 2   # TopMonitor <- MainPC2, which sends a picture
-    s = mod.summary(ENTRY, ctx_for(addon))
+    s = mod.summary(now, ctx_for(addon))
     assert s["state"] == "warn"
     assert [p["title"].split(":")[0] for p in s["problems"]] == ["TopMonitor"]
     assert "MainPC1, MainPC2, StreamingPC2 copy their EDID" in s["problems"][0]["detail"]
@@ -315,3 +316,28 @@ def test_a_hung_matrix_is_told_from_a_busy_one_and_is_the_owners(mod, ctx_for, a
     p = mod.summary(ENTRY, ctx_for(addon))["problems"]
     assert len(p) == 1 and p[0]["for"] == "you" and "power it off and on" in p[0]["title"]
     assert "another client" not in p[0]["detail"]
+
+
+def test_a_watched_screen_alerts_only_after_a_day_dark(mod, fake, ctx_for, addon, tmp_path, monkeypatch):
+    """BotMonitor was switched off for an evening ten times in December with its PC on, and came back by itself:
+    no alert for that. One that stays dark a whole day (a bad cable or fiber run) still alerts."""
+    monkeypatch.setenv("HISHO_STATE_DIR", str(tmp_path))
+    clock = [1_000_000.0]
+    monkeypatch.setattr(mod.time, "time", lambda: clock[0])
+    for r in ("get video status", "get output status"):
+        fake.replies[r]["allsource"][6] = 2   # TopMonitor <- MainPC2, which sends a picture; no monitor on it
+    assert mod.summary(ENTRY, ctx_for(addon))["state"] == "ok"          # just went dark
+    clock[0] += 13.5 * 3600
+    assert mod.summary(ENTRY, ctx_for(addon))["state"] == "ok"          # an evening off
+    fake.replies["get output status"]["allconnect"][6] = 1               # monitor back on: starts over
+    assert mod.summary(ENTRY, ctx_for(addon))["state"] == "ok"
+    fake.replies["get output status"]["allconnect"][6] = 0
+    clock[0] += 1
+    assert mod.summary(ENTRY, ctx_for(addon))["state"] == "ok"
+    clock[0] += 23 * 3600
+    assert mod.summary(ENTRY, ctx_for(addon))["state"] == "ok"
+    clock[0] += 3600
+    s = mod.summary(ENTRY, ctx_for(addon))
+    assert s["state"] == "warn" and s["problems"][0]["title"].startswith("TopMonitor: no monitor detected")
+    # dark_hours on the entry changes the wait; nonsense falls back to the day
+    assert mod._dark_hours({"dark_hours": "2"}) == 2 and mod._dark_hours({"dark_hours": "x"}) == 24

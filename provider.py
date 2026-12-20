@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -80,6 +81,33 @@ def _alert_problem(o: dict[str, Any], st: dict[str, Any]) -> str | None:
     return _output_problem(o, st)
 
 
+DARK_HOURS = 24.0
+
+
+def _dark_hours(entry: dict[str, Any]) -> float:
+    try:
+        return max(0.0, float(entry.get("dark_hours", DARK_HOURS)))
+    except (TypeError, ValueError):
+        return DARK_HOURS
+
+
+def _dark_since(name: str, dark: set[int], now: float) -> dict[int, float]:
+    """Since when each watched screen in `dark` has been dark without a break (kept between checks); a screen
+    that lights up again starts over."""
+    path = _state_file(f"{name}.dark")
+    try:
+        before = {int(k): float(v) for k, v in json.loads(path.read_text()).items()}
+    except (OSError, ValueError, AttributeError):
+        before = {}
+    since = {n: before.get(n, now) for n in sorted(dark)}
+    if since != before:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(since))
+        os.replace(tmp, path)
+    return since
+
+
 def _lit(o: dict[str, Any], st: dict[str, Any]) -> bool:
     src = st["inputs"][o["source"] - 1] if o["source"] else None
     return bool(o["sink"]) and not (src and not src["signal"])
@@ -110,9 +138,15 @@ def summary(entries: dict[str, dict[str, Any]], ctx: Any) -> dict[str, Any]:
         heads.append(f"{lit}/{sum(o['sink'] for o in st['outputs'])} screens lit"
                      f" · {sum(i['signal'] for i in st['inputs'])} inputs live")
         fallback = mx.edid_warnings(st)
+        # A watched screen alerts only once it has stayed dark for dark_hours (24 h by default): a monitor
+        # someone switched off comes back within the day (BotMonitor was off up to ~13 h at a time, ten times in
+        # December, an alert each time), while a bad cable or fiber run stays dark. The page shows it at once.
+        dark = {o["n"]: why for o in _watched(entry, st) if (why := _alert_problem(o, st))}
+        now = time.time()
+        since = _dark_since(name, set(dark), now)
         for o in _watched(entry, st):
-            why = _alert_problem(o, st)
-            if why:
+            why = dark.get(o["n"])
+            if why and now - since[o["n"]] >= _dark_hours(entry) * 3600:
                 copiers = [w["input"]["name"] for w in fallback if w["output"]["n"] == o["n"]]
                 problems.append({"entry": name, "severity": "warn", "title": f"{o['name']}: {why}",
                                  "detail": f"Output {o['n']} on {name}, showing {o['source_name']}."
